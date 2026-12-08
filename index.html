@@ -4,99 +4,69 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PDF → Excel extractor</title>
-<style>
-  :root { --bg:#f6f7f9; --card:#fff; --text:#1d2330; --muted:#667085; --line:#e3e6ec; --accent:#2563eb; --ok:#16803c; --err:#c62828; }
-  * { box-sizing: border-box }
-  body { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text) }
-  main { max-width: 980px; margin: 0 auto; padding: 20px 16px 60px }
-  h1 { font-size: 1.5rem; margin: 8px 0 2px }
-  h2 { font-size: 1.05rem; margin: 0 0 12px }
-  .sub { color: var(--muted); margin: 0 0 16px }
-  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; margin-bottom: 16px }
-  label { display: block; font-weight: 600; font-size: .9rem }
-  input[type=password], input[type=text], select, textarea { display: block; width: 100%; margin-top: 4px; padding: 9px 10px; border: 1px solid var(--line); border-radius: 8px; font: inherit; font-weight: 400; background: #fff; color: inherit }
-  textarea { font: 13px/1.55 ui-monospace, SFMono-Regular, Menlo, monospace; resize: vertical }
-  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px }
-  @media (max-width: 640px) { .grid { grid-template-columns: 1fr } }
-  .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 12px }
-  .check { display: flex; gap: 6px; align-items: center; font-weight: 400 }
-  button { font: inherit; padding: 8px 14px; border-radius: 8px; border: 1px solid var(--line); background: #fff; color: inherit; cursor: pointer }
-  button:hover:not(:disabled) { border-color: var(--accent) }
-  button:disabled { opacity: .5; cursor: not-allowed }
-  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600 }
-  button.x { padding: 2px 8px; line-height: 1; border: 0; background: none; color: var(--muted); font-size: 1.15rem }
-  button.x:hover:not(:disabled) { color: var(--err) }
-  .status { min-height: 1.2em; margin: 8px 0 0; font-size: .9rem; color: var(--muted) }
-  .ok { color: var(--ok) } .err { color: var(--err) }
-  .note, .hint { font-size: .85rem; color: var(--muted); margin: 8px 0 0 }
-  code { background: #f2f4f7; padding: 1px 4px; border-radius: 4px; font-size: .9em }
-  .drop { border: 2px dashed var(--line); border-radius: 10px; padding: 22px; text-align: center; color: var(--muted) }
-  .drop.over { border-color: var(--accent); background: #eef4ff }
-  .drop p { margin: 0 0 8px }
-  #fileList { list-style: none; padding: 0; margin: 12px 0 0 }
-  .file { display: grid; grid-template-columns: 1fr auto auto; gap: 2px 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line) }
-  .file .fname { font-weight: 600; overflow-wrap: anywhere }
-  .file .meta, .file .err { grid-column: 1 / -1; font-size: .85rem }
-  .file .meta { color: var(--muted) }
-  .badge { font-size: .75rem; padding: 2px 8px; border-radius: 99px; background: #eef0f3 }
-  .badge.processing { background: #e0ecff; color: #1d4ed8 }
-  .badge.done { background: #dcfce7; color: var(--ok) }
-  .badge.failed { background: #fde2e2; color: var(--err) }
-  .tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 8px }
-  .tab.on { background: var(--accent); border-color: var(--accent); color: #fff }
-  .tablewrap { overflow: auto; max-height: 60vh; border: 1px solid var(--line); border-radius: 8px }
-  table { border-collapse: collapse; width: max-content; min-width: 100%; font-size: .88rem }
-  th, td { border-bottom: 1px solid var(--line); padding: 6px 8px; text-align: left; white-space: nowrap; vertical-align: top }
-  th { position: sticky; top: 0; background: #f2f4f7; font-weight: 600 }
-  td[contenteditable]:focus { outline: 2px solid var(--accent); outline-offset: -2px; background: #f5f9ff }
-  td.src { color: var(--muted) }
-</style>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
-<main>
-  <h1>PDF → Excel</h1>
-  <p class="sub">Pull tables out of PDFs with an AI model, fix them up, download an .xlsx.</p>
+<div class="topbar">
+  <a class="brand" href="#top">pdf2xl<span>.</span></a>
+  <button id="menu" class="menu" type="button" aria-label="Menu" aria-expanded="false" aria-controls="side"><span></span><span></span><span></span></button>
+</div>
+<div id="scrim" class="scrim"></div>
 
-  <section class="card">
-    <h2>1. Model</h2>
-    <div class="grid">
-      <label>Provider
-        <select id="provider">
-          <option value="gemini">Google Gemini</option>
-          <option value="openai">OpenAI</option>
-          <option value="anthropic">Anthropic (Claude)</option>
-          <option value="openrouter">OpenRouter (many models, one key)</option>
-        </select>
-      </label>
-      <label>API key
-        <input id="key" type="password" autocomplete="off" spellcheck="false" placeholder="Paste your API key">
-      </label>
+<aside id="side" class="side">
+  <a class="brand" href="#top">pdf2xl<span>.</span></a>
+  <nav class="nav" aria-label="Sections">
+    <a href="#upload" class="on">Upload <span id="navFiles" class="cnt"></span></a>
+    <a href="#cols">Columns <span id="navCols" class="cnt"></span></a>
+    <a href="#results">Results <span id="navRows" class="cnt"></span></a>
+  </nav>
+  <div class="setup">
+    <h3>setup.</h3>
+    <label>Provider
+      <select id="provider">
+        <option value="gemini">Google Gemini</option>
+        <option value="openai">OpenAI</option>
+        <option value="anthropic">Anthropic (Claude)</option>
+        <option value="openrouter">OpenRouter (many models, one key)</option>
+      </select>
+    </label>
+    <label>API key
+      <input id="key" type="password" autocomplete="off" spellcheck="false" placeholder="Paste your API key">
+    </label>
+    <label class="check"><input type="checkbox" id="remember"> Remember on this device</label>
+    <div class="btns">
+      <button id="forget" type="button" class="small">Forget key</button>
+      <button id="test" type="button" class="small">Test key</button>
     </div>
-    <div class="row">
-      <label class="check"><input type="checkbox" id="remember"> Remember on this device</label>
-      <button id="forget" type="button">Forget key</button>
-      <button id="test" type="button">Test key</button>
-    </div>
-    <div class="grid" style="margin-top:12px">
-      <label>Model <select id="model"></select></label>
-      <label id="customWrap" hidden>Model ID <input id="customModel" type="text" spellcheck="false" placeholder="e.g. a model ID from the provider's docs"></label>
-    </div>
+    <label>Model <select id="model"></select></label>
+    <label id="customWrap" hidden>Model ID <input id="customModel" type="text" spellcheck="false" placeholder="e.g. a model ID from the provider's docs"></label>
     <p id="keyStatus" class="status" role="status"></p>
-    <p class="note">🔒 Your key is sent only to the provider you selected. Nothing is stored on a server.</p>
-  </section>
+  </div>
+  <p class="note"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Your key is sent only to the provider you selected. Nothing is stored on a server.</p>
+</aside>
 
-  <section class="card">
-    <h2>2. PDFs</h2>
+<main id="top">
+  <header class="hero">
+    <h1>pdfs in.<br><span class="mark">excel</span> out.</h1>
+    <p class="lead">Pull tables out of PDFs with the AI model you pick. Check them here, then download an .xlsx.</p>
+  </header>
+
+  <section id="upload">
+    <h2>upload.</h2>
     <div id="drop" class="drop">
-      <p>Drop PDF files anywhere on this page, or</p>
-      <button id="pick" type="button">Choose files</button>
-      <input id="fileInput" type="file" accept="application/pdf,.pdf" multiple hidden>
+      <div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 17V5m0 0-5 5m5-5 5 5"/></svg></div>
+      <strong>drop pdfs here</strong>
+      <span>or <button id="pick" type="button" class="linkbtn">choose files</button></span>
     </div>
+    <input id="fileInput" type="file" accept="application/pdf,.pdf" multiple hidden>
     <ul id="fileList"></ul>
   </section>
 
-  <section class="card">
-    <h2>3. Columns</h2>
+  <section id="cols">
+    <h2>columns.</h2>
     <label>Preset
       <select id="preset">
         <option value="stock">Stock terminal screens</option>
@@ -105,7 +75,7 @@
         <option value="custom">Custom</option>
       </select>
     </label>
-    <textarea id="columns" rows="7" spellcheck="false" aria-label="Tables and columns" style="margin-top:10px"></textarea>
+    <textarea id="columns" rows="7" spellcheck="false" aria-label="Tables and columns" style="margin-top:14px"></textarea>
     <p class="hint">One table per line: <code>Table name: Column 1, Column 2, …</code>. Each table becomes a sheet.
       Lines starting with <code>#</code> are extra instructions for the model. No table lines means the model picks the tables and columns itself.</p>
     <p id="schemaInfo" class="status"></p>
@@ -116,533 +86,28 @@
     <p id="runStatus" class="status" role="status"></p>
   </section>
 
-  <section class="card" id="resultsCard" hidden>
-    <h2>4. Results</h2>
-    <button id="useCols" type="button" hidden>Use these columns</button>
-    <div id="tabs" class="tabs" role="tablist"></div>
-    <div class="tablewrap"><table id="grid"></table></div>
-    <p id="empty" class="hint" hidden>No rows for this table.</p>
-    <p class="hint">Click a cell to edit it. × deletes the row.</p>
-    <div class="row">
-      <label class="check"><input type="checkbox" id="convertNums" checked> Convert plain numbers to real numbers</label>
-      <label class="check"><input type="checkbox" id="perFile"> One sheet per file per table</label>
-      <button id="download" class="primary" type="button">Download Excel</button>
+  <section id="results">
+    <div class="head">
+      <h2>results.</h2>
+      <button id="useCols" type="button" class="small" hidden>Use these columns</button>
+    </div>
+    <p id="noResults" class="empty">Nothing yet. Add PDFs, then press Extract.</p>
+    <div id="resultsBody" hidden>
+      <div id="tabs" class="tabs" role="tablist"></div>
+      <div class="tablewrap"><table id="grid"></table></div>
+      <p id="empty" class="hint" hidden>No rows for this table.</p>
+      <p class="hint">Click a cell to edit. × deletes a row.</p>
+      <div class="row">
+        <label class="check"><input type="checkbox" id="convertNums" checked> Convert plain numbers to real numbers</label>
+        <label class="check"><input type="checkbox" id="perFile"> One sheet per file per table</label>
+        <button id="download" class="primary" type="button" style="margin-left:auto">Download Excel</button>
+      </div>
     </div>
   </section>
 </main>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" integrity="sha384-/1qUCSGwTur9vjf/z9lmu/eCUYbpOTgSjmpbMQZ1/CtX2v/WcAIKqRv+U1DUCG6e" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" integrity="sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
-<script>
-'use strict';
-// ---------- pure helpers (no DOM) ----------
-const PDF = 'application/pdf';
-const BIG_FILE = 20e6;        // above this, warn and send page images in batches
-const MAX_PDF_PAGES = 100;    // above this, send page images in batches
-const PAGE_BATCH = 5;         // pages per request when sending images
-const LONG_SIDE = 2048;       // px, longest side of rendered page images
-
-const PRESETS = {
-  stock: `# Snapshot = one row per security. Price History = one row per date in the price table.
-Snapshot: Ticker, Company, Exchange, Currency, Last Price, Change, Change %, Volume, 52 Wk High, 52 Wk Low, Market Cap, Shares Outstanding, P/E, Dividend Yield, Sector, Industry, ISIN, Employees, Screen Date
-Price History: Ticker, Date, Last Price, Bid Price`,
-  invoices: `# Invoices = one row per invoice or slip. Line Items = one row per item line.
-Invoices: Invoice No, Invoice Date, Vendor, Vendor GSTIN, Customer, Subtotal, CGST, SGST, IGST, Total Amount, Payment Mode, Reference No
-Line Items: Invoice No, Description, HSN/SAC, Qty, Rate, Amount`,
-  auto: `# Auto-detect: choose the tables and columns yourself based on what the document contains.
-# Use short, clear column names, and the same names for similar documents.`,
-};
-
-function parseSchema(text) {
-  const tables = [], notes = [], bad = [];
-  for (const raw of text.split('\n')) {
-    const line = raw.trim();
-    if (!line) continue;
-    if (line.startsWith('#')) { const n = line.replace(/^#+\s*/, ''); if (n) notes.push(n); continue; }
-    const i = line.indexOf(':');
-    const name = line.slice(0, Math.max(i, 0)).trim();
-    const columns = [...new Set(line.slice(i + 1).split(',').map(c => c.trim()).filter(Boolean))];
-    if (i < 1 || !name || !columns.length) bad.push(line); else tables.push({name, columns});
-  }
-  return {tables, notes, bad};
-}
-
-function buildPrompt(schema) {
-  const fixed = schema.tables.length > 0;
-  const L = ['Extract data from the attached document into tables.', ''];
-  if (fixed) {
-    L.push('Tables and their columns (use these exact table names and column keys):');
-    for (const t of schema.tables) L.push(`- ${JSON.stringify(t.name)}: ${JSON.stringify(t.columns)}`);
-  } else {
-    L.push('Decide yourself which tables and columns best capture the data in the document. Use short, clear table and column names. Every row in a table must use the same keys.');
-  }
-  if (schema.notes.length) L.push('', 'Instructions from the user:', ...schema.notes.map(n => '- ' + n));
-  L.push('', 'Rules:',
-    '- Return ONLY JSON, no markdown, in exactly this shape: {"tables":[{"name":"<table name>","rows":[{"<column>":"<value>"}]}]}');
-  if (fixed) L.push('- Include every table listed above (use "rows": [] if the document has no data for it). Every row must have every column key.');
-  L.push('- All values are strings. Copy values exactly as printed: keep signs, %, commas, currency symbols and units such as K, M, B.',
-    '- Use "" for a field that is missing or unreadable. Never guess, calculate or invent values.',
-    '- Keep dates exactly as printed.',
-    '- If you receive several page images, they are consecutive pages of one document.');
-  return L.join('\n');
-}
-
-function parseModelJSON(text) {
-  const s = String(text).trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
-  const a = s.indexOf('{'), b = s.lastIndexOf('}');
-  if (a < 0 || b < a) throw new Error('no JSON object in the reply');
-  const j = JSON.parse(s.slice(a, b + 1));
-  if (!Array.isArray(j.tables)) throw new Error('reply has no "tables" array');
-  return j.tables.map((t, i) => ({
-    name: String(t?.name ?? `Table ${i + 1}`).trim() || `Table ${i + 1}`,
-    rows: (Array.isArray(t?.rows) ? t.rows : []).filter(r => r && typeof r === 'object' && !Array.isArray(r)),
-  }));
-}
-
-// Model tables -> {tableName: [row]}. With a fixed schema, keys are forced to the user's columns.
-function toResult(tables, schema) {
-  const norm = s => String(s).toLowerCase().replace(/[^a-z0-9%]/g, '');
-  const str = v => v == null ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v).trim();
-  const out = {};
-  if (schema.tables.length) {
-    for (const t of schema.tables) {
-      out[t.name] = tables.filter(x => norm(x.name) === norm(t.name)).flatMap(x => x.rows).map(r => {
-        const byNorm = Object.fromEntries(Object.entries(r).map(([k, v]) => [norm(k), v]));
-        return Object.fromEntries(t.columns.map(c => [c, str(c in r ? r[c] : byNorm[norm(c)])]));
-      }).filter(r => Object.values(r).some(v => v !== ''));
-    }
-  } else {
-    for (const x of tables) (out[x.name] ||= []).push(...x.rows.map(r => Object.fromEntries(Object.entries(r).map(([k, v]) => [k.trim(), str(v)]))));
-  }
-  return out;
-}
-
-// IDs, dates and codes stay text even when they look numeric.
-const KEEP_TEXT = /\b(ticker|symbol|isin|cusip|sedol|gstin|pan|hsn|sac|ifsc|id|code|ref|reference|phone|mobile|pin|zip|postal|date|time)\b|\b(no|num|number)\.?$/i;
-// Plain number: optional sign, western (1,234,567) or Indian (12,34,567) grouping, optional decimals. No leading zeros.
-const PLAIN_NUM = /^[-+]?(0|[1-9]\d*|[1-9]\d{0,2}(,\d{3})+|[1-9]\d?(,\d{2})+,\d{3})(\.\d+)?$/;
-function cellValue(col, v, convert) {
-  if (!convert || KEEP_TEXT.test(col)) return v;
-  const s = String(v).trim();
-  return PLAIN_NUM.test(s) ? Number(s.replace(/,/g, '')) : v;
-}
-
-function pickDefault(ids, patterns) {
-  for (const re of patterns) { const m = ids.filter(id => re.test(id)).sort().reverse()[0]; if (m) return m; }
-  return '';
-}
-
-function sheetName(name, used) {
-  const base = String(name).replace(/[\\/?*[\]:]/g, ' ').trim().slice(0, 31) || 'Sheet';
-  let n = base;
-  for (let i = 2; used.has(n.toLowerCase()); i++) n = base.slice(0, 31 - ` (${i})`.length) + ` (${i})`;
-  used.add(n.toLowerCase());
-  return n;
-}
-
-// Self-check: silent unless something is wrong (see browser console).
-console.assert(cellValue('Volume', '53,799,762', true) === 53799762, 'num: western commas');
-console.assert(cellValue('Amount', '1,23,456.00', true) === 123456, 'num: indian commas');
-console.assert(cellValue('Last Price', '17.19', true) === 17.19 && cellValue('Change', '-0.38', true) === -0.38, 'num: decimals');
-console.assert(['-0.38%', '1.2B', '53.8M', '12,34', '007', '$5'].every(v => cellValue('Value', v, true) === v), 'num: keep text');
-console.assert(['ISIN', 'Ticker', 'Invoice No', 'Vendor GSTIN', 'HSN/SAC', 'Screen Date'].every(c => cellValue(c, '123456', true) === '123456'), 'num: ID columns');
-console.assert(cellValue('Volume', '1,234', false) === '1,234', 'num: convert off');
-console.assert(parseModelJSON('```json\n{"tables":[{"name":"A","rows":[{"x":"1"}]}]}\n```')[0].rows[0].x === '1', 'json: fences');
-console.assert(parseSchema('# note\nA: x, y, x\nno colon here').tables[0].columns.length === 2 && parseSchema('bad').bad.length === 1, 'schema');
-console.assert(toResult([{name: 'price history', rows: [{date: '1/2/24', 'Last Price': 5}]}], parseSchema('Price History: Date, Last Price, Bid Price'))['Price History'][0]['Bid Price'] === '', 'normalize');
-console.assert(sheetName('A', new Set(['a'])) === 'A (2)' && sheetName('x'.repeat(40), new Set()).length === 31, 'sheet names');
-
-// ---------- provider calls ----------
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-
-// fetch + JSON with backoff on 429/5xx. Errors carry .status and the provider's own message.
-async function api(url, opts, onWait) {
-  for (let attempt = 0; ; attempt++) {
-    let res, text;
-    try { res = await fetch(url, opts); text = await res.text(); }
-    catch { throw new Error('Network error: could not reach the provider. Check your connection, or an ad/privacy blocker.'); }
-    let j = null; try { j = JSON.parse(text); } catch {}
-    const status = res.ok && j?.error ? (Number(j.error.code) || 500) : res.status; // OpenRouter can send errors with HTTP 200
-    if (status < 300 && j) return j;
-    if ([429, 500, 502, 503, 504, 529].includes(status) && attempt < 5) {
-      const secs = Math.min(120, Number(res.headers.get('retry-after')) || 3 * 2 ** attempt);
-      onWait?.(`${status === 429 ? 'Rate limited' : 'Provider busy'}, retrying in ${secs}s…`);
-      await sleep(secs * 1000);
-      continue;
-    }
-    const e = j?.error;
-    const msg = (typeof e === 'string' ? e : e?.message) || j?.message || text.slice(0, 300) || res.statusText;
-    throw Object.assign(new Error(`HTTP ${status}: ${msg}`), {status});
-  }
-}
-
-const GEMINI = 'https://generativelanguage.googleapis.com/v1beta';
-const anthropicHeaders = key => ({'x-api-key': key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true'});
-
-// OpenAI and OpenRouter share the chat-completions format.
-async function chatCall(url, {key, model}, prompt, parts, onWait) {
-  const content = [...parts.map(p => p.mime === PDF
-    ? {type: 'file', file: {filename: p.name, file_data: `data:${PDF};base64,${p.data}`}}
-    : {type: 'image_url', image_url: {url: `data:${p.mime};base64,${p.data}`, detail: 'high'}}), {type: 'text', text: prompt}];
-  const j = await api(url, {method: 'POST', headers: {authorization: `Bearer ${key}`, 'content-type': 'application/json'},
-    body: JSON.stringify({model, messages: [{role: 'user', content}], response_format: {type: 'json_object'}})}, onWait);
-  const c = j.choices?.[0];
-  return {text: c?.message?.content ?? c?.message?.refusal ?? '', truncated: c?.finish_reason === 'length', in: j.usage?.prompt_tokens, out: j.usage?.completion_tokens};
-}
-
-// list(key) -> [{id, images?, maxTokens?}]; call(ctx, prompt, parts, onWait) -> {text, truncated, in, out}
-// perPage = rough input tokens per PDF page, only for the cost estimate.
-const PROVIDERS = {
-  gemini: {
-    perPage: 260,
-    defaults: [/^gemini-[\d.]+-flash$/, /^gemini-flash-latest$/, /flash/],
-    async list(key) {
-      const j = await api(`${GEMINI}/models?pageSize=1000`, {headers: {'x-goog-api-key': key}});
-      return (j.models || []).filter(m => m.supportedGenerationMethods?.includes('generateContent') && /^models\/gemini/.test(m.name)
-        && !/tts|embed|image|audio|live|robotics|computer-use/.test(m.name)).map(m => ({id: m.name.slice(7)}));
-    },
-    async call({key, model}, prompt, parts, onWait) {
-      const body = {contents: [{role: 'user', parts: [...parts.map(p => ({inline_data: {mime_type: p.mime, data: p.data}})), {text: prompt}]}],
-        generationConfig: {responseMimeType: 'application/json'}};
-      const j = await api(`${GEMINI}/models/${encodeURIComponent(model.replace(/^models\//, ''))}:generateContent`,
-        {method: 'POST', headers: {'x-goog-api-key': key, 'content-type': 'application/json'}, body: JSON.stringify(body)}, onWait);
-      const c = j.candidates?.[0], u = j.usageMetadata || {};
-      if (!c) throw new Error('The model returned no output' + (j.promptFeedback?.blockReason ? ` (blocked: ${j.promptFeedback.blockReason})` : ''));
-      return {text: (c.content?.parts || []).filter(p => !p.thought).map(p => p.text || '').join(''), truncated: c.finishReason === 'MAX_TOKENS',
-        in: u.promptTokenCount, out: (u.candidatesTokenCount || 0) + (u.thoughtsTokenCount || 0)};
-    },
-  },
-  openai: {
-    perPage: 1000,
-    defaults: [/^gpt-[\d.]+-mini$/, /mini/],
-    async list(key) {
-      const j = await api('https://api.openai.com/v1/models', {headers: {authorization: `Bearer ${key}`}});
-      return (j.data || []).map(m => ({id: m.id})).filter(m => /^(gpt-4o|gpt-4\.1|gpt-[5-9]|o[1-9])/.test(m.id)
-        && !/audio|realtime|tts|transcribe|search|image|codex|-pro|deep-research|embed/.test(m.id));
-    },
-    call: (...a) => chatCall('https://api.openai.com/v1/chat/completions', ...a),
-  },
-  anthropic: {
-    perPage: 1600,
-    defaults: [/haiku/],
-    async list(key) {
-      const j = await api('https://api.anthropic.com/v1/models?limit=1000', {headers: anthropicHeaders(key)});
-      return (j.data || []).map(m => ({id: m.id, maxTokens: m.max_tokens}));
-    },
-    async call({key, model, info}, prompt, parts, onWait) {
-      const content = [...parts.map(p => ({type: p.mime === PDF ? 'document' : 'image', source: {type: 'base64', media_type: p.mime, data: p.data}})), {type: 'text', text: prompt}];
-      const j = await api('https://api.anthropic.com/v1/messages', {method: 'POST', headers: {...anthropicHeaders(key), 'content-type': 'application/json'},
-        body: JSON.stringify({model, max_tokens: Math.min(16000, info.maxTokens || 16000), messages: [{role: 'user', content}]})}, onWait);
-      if (j.stop_reason === 'refusal') throw new Error('The model declined this request.');
-      return {text: (j.content || []).filter(b => b.type === 'text').map(b => b.text).join(''), truncated: j.stop_reason === 'max_tokens',
-        in: j.usage?.input_tokens, out: j.usage?.output_tokens};
-    },
-  },
-  openrouter: {
-    perPage: 1000,
-    defaults: [/^google\/gemini-[\d.]+-flash$/, /gemini.*flash/],
-    async list(key) {
-      const j = await api('https://openrouter.ai/api/v1/models', {headers: {authorization: `Bearer ${key}`}});
-      return (j.data || []).filter(m => {
-        const a = m.architecture || {};
-        return (a.input_modalities || []).some(x => x === 'file' || x === 'image') && (a.output_modalities || ['text']).includes('text');
-      }).map(m => ({id: m.id, images: !m.architecture.input_modalities.includes('file')}));
-    },
-    call: (...a) => chatCall('https://openrouter.ai/api/v1/chat/completions', ...a),
-  },
-};
-
-// ---------- PDF handling ----------
-if (window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-// isEvalSupported:false blocks the malicious-font code execution bug (CVE-2024-4367) in pdf.js 3.x.
-const openPdf = async file => pdfjsLib.getDocument({data: new Uint8Array(await file.arrayBuffer()), isEvalSupported: false}).promise;
-const toBase64 = blob => new Promise((ok, fail) => {
-  const r = new FileReader(); r.onload = () => ok(r.result.split(',')[1]); r.onerror = () => fail(r.error); r.readAsDataURL(blob);
-});
-
-async function renderPages(doc, from, to, name) {
-  const out = [];
-  for (let i = from; i <= to; i++) {
-    const page = await doc.getPage(i);
-    const base = page.getViewport({scale: 1});
-    const vp = page.getViewport({scale: LONG_SIDE / Math.max(base.width, base.height)});
-    const c = Object.assign(document.createElement('canvas'), {width: Math.round(vp.width), height: Math.round(vp.height)});
-    await page.render({canvasContext: c.getContext('2d'), viewport: vp}).promise;
-    out.push({mime: 'image/jpeg', name: `${name} page ${i}`, data: c.toDataURL('image/jpeg', 0.92).split(',')[1]});
-    page.cleanup(); c.width = c.height = 0;
-  }
-  return out;
-}
-
-// ---------- app state + UI ----------
-const $ = id => document.getElementById(id);
-const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids.filter(k => k != null && k !== false && k !== '')); return e; };
-const fmt = n => n >= 1000 ? (n / 1000).toFixed(n >= 1e4 ? 0 : 1) + 'k' : String(n || 0);
-const setText = (id, text, cls = '') => { const e = $(id); e.textContent = text; e.className = 'status ' + cls; };
-const setStatus = (text, cls) => setText('keyStatus', text, cls);
-const prov = () => $('provider').value;
-const CUSTOM = '__custom';
-
-let files = [], running = false, lastSchema = null, activeTab = '', modelInfo = {}, listToken = 0, unsaved = false;
-
-// Keys live in memory; localStorage only when "Remember" is checked.
-const keys = {};
-for (const p in PROVIDERS) keys[p] = localStorage.getItem('pdfx.key.' + p) || '';
-$('remember').checked = localStorage.getItem('pdfx.remember') === '1';
-$('provider').value = PROVIDERS[localStorage.getItem('pdfx.provider')] ? localStorage.getItem('pdfx.provider') : 'gemini';
-$('key').value = keys[prov()];
-
-let keyTimer;
-$('key').oninput = () => {
-  keys[prov()] = $('key').value.trim();
-  if ($('remember').checked) localStorage.setItem('pdfx.key.' + prov(), keys[prov()]);
-  clearTimeout(keyTimer); keyTimer = setTimeout(loadModels, 600);
-};
-$('remember').onchange = e => {
-  if (e.target.checked) { localStorage.setItem('pdfx.remember', '1'); for (const p in keys) if (keys[p]) localStorage.setItem('pdfx.key.' + p, keys[p]); }
-  else { localStorage.removeItem('pdfx.remember'); for (const p in keys) localStorage.removeItem('pdfx.key.' + p); }
-};
-$('forget').onclick = () => {
-  keys[prov()] = ''; localStorage.removeItem('pdfx.key.' + prov()); $('key').value = '';
-  loadModels(); setStatus('Key forgotten.');
-};
-$('provider').onchange = () => {
-  localStorage.setItem('pdfx.provider', prov());
-  $('key').value = keys[prov()];
-  loadModels(); renderFiles();
-};
-
-const addOpt = (value, text) => $('model').add(new Option(text, value));
-const syncCustom = () => { $('customWrap').hidden = $('model').value !== CUSTOM; };
-$('model').onchange = syncCustom;
-const currentModel = () => $('model').value === CUSTOM ? $('customModel').value.trim() : $('model').value;
-
-async function loadModels() {
-  const p = prov(), key = keys[p], my = ++listToken, wasCustom = $('model').value === CUSTOM && !!$('customModel').value.trim();
-  $('model').replaceChildren(); modelInfo = {};
-  if (!key) { addOpt('', 'Enter your API key to load models'); addOpt(CUSTOM, 'Other model ID…'); syncCustom(); setStatus(''); return; }
-  addOpt('', 'Loading models…'); setStatus('Loading models…');
-  try {
-    const list = (await PROVIDERS[p].list(key)).sort((a, b) => a.id.localeCompare(b.id));
-    if (my !== listToken) return;
-    const def = pickDefault(list.map(m => m.id), PROVIDERS[p].defaults);
-    $('model').replaceChildren();
-    for (const m of list) { modelInfo[m.id] = m; addOpt(m.id, m.id + (m.id === def ? '  (default)' : '') + (m.images ? '  · images only' : '')); }
-    addOpt(CUSTOM, 'Other model ID…');
-    $('model').value = wasCustom ? CUSTOM : def || list[0]?.id || CUSTOM;
-    setStatus(list.length ? `Loaded ${list.length} models that read PDFs or images.` : 'No PDF/image models found. Type a model ID instead.', list.length ? 'ok' : 'err');
-  } catch (e) {
-    if (my !== listToken) return;
-    $('model').replaceChildren(); addOpt(CUSTOM, 'Other model ID…');
-    setStatus(`Could not load models. ${e.message}`, 'err');
-  }
-  syncCustom();
-}
-
-function makeCtx() {
-  const provider = prov(), key = keys[provider], model = currentModel();
-  const fail = msg => { setStatus(msg, 'err'); $('keyStatus').scrollIntoView({block: 'center', behavior: 'smooth'}); };
-  if (!key) return fail('Paste your API key first.');
-  if (!model) return fail('Pick a model, or choose "Other model ID…" and type one.');
-  return {provider, key, model, info: modelInfo[model] || {}};
-}
-
-$('test').onclick = async () => {
-  const ctx = makeCtx(); if (!ctx) return;
-  setStatus(`Testing ${ctx.model}…`);
-  try { await PROVIDERS[ctx.provider].call(ctx, 'Reply with this JSON object: {"ok": true}', []); setStatus(`✓ Key works with ${ctx.model}.`, 'ok'); }
-  catch (e) { setStatus(`✗ ${e.message}`, 'err'); }
-};
-
-// ----- files -----
-function addFiles(list) {
-  for (const file of list) {
-    if (file.type !== PDF && !/\.pdf$/i.test(file.name)) continue;
-    if (files.some(f => f.name === file.name && f.size === file.size)) continue;
-    const f = {file, name: file.name, size: file.size, pages: null, status: 'queued', error: '', note: '', usage: null, result: null};
-    files.push(f);
-    if (window.pdfjsLib) openPdf(file).then(d => { f.pages = d.numPages; d.destroy(); }, () => { f.pages = 0; }).finally(renderFiles);
-  }
-  renderFiles();
-}
-$('pick').onclick = () => $('fileInput').click();
-$('fileInput').onchange = e => { addFiles(e.target.files); e.target.value = ''; };
-// Whole window is a drop target, so a stray drop never navigates away and loses results.
-addEventListener('dragover', e => { e.preventDefault(); $('drop').classList.add('over'); });
-addEventListener('dragleave', e => { if (!e.relatedTarget) $('drop').classList.remove('over'); });
-addEventListener('drop', e => { e.preventDefault(); $('drop').classList.remove('over'); addFiles(e.dataTransfer.files); });
-
-function renderFiles() {
-  $('fileList').replaceChildren(...files.map(f => {
-    const meta = [f.size < 1e6 ? `${Math.ceil(f.size / 1e3)} KB` : `${(f.size / 1e6).toFixed(1)} MB`];
-    if (f.pages) meta.push(`${f.pages} page${f.pages > 1 ? 's' : ''}`);
-    if (f.usage) meta.push(`${fmt(f.usage.in)} in / ${fmt(f.usage.out)} out tokens`);
-    else if (f.pages) meta.push(`≈${fmt(f.pages * PROVIDERS[prov()].perPage + 600)} input tokens`);
-    if (f.size > BIG_FILE || f.pages > MAX_PDF_PAGES) meta.push('large: will be sent as page images in batches');
-    return el('li', {className: 'file'},
-      el('div', {className: 'fname', textContent: f.name}),
-      el('span', {className: 'badge ' + f.status, textContent: f.status}),
-      el('button', {className: 'x', type: 'button', title: 'Remove file', ariaLabel: 'Remove ' + f.name, disabled: running, textContent: '×',
-        onclick: () => { files.splice(files.indexOf(f), 1); renderFiles(); renderResults(); }}),
-      el('div', {className: 'meta', textContent: meta.join(' · ')}),
-      (f.error || f.note) && el('div', {className: f.error ? 'err' : 'meta', textContent: f.error || f.note}));
-  }));
-  $('extract').disabled = $('reextract').disabled = running || !files.length;
-}
-
-// ----- columns -----
-const colsEl = $('columns');
-colsEl.value = localStorage.getItem('pdfx.columns') ?? PRESETS.stock;
-const syncPreset = () => { $('preset').value = Object.keys(PRESETS).find(k => PRESETS[k] === colsEl.value.trim()) || 'custom'; };
-function showSchema() {
-  const s = parseSchema(colsEl.value);
-  if (s.bad.length) return setText('schemaInfo', `Fix these lines (format is "Table: Column 1, Column 2"): ${s.bad.join(' | ')}`, 'err');
-  setText('schemaInfo', s.tables.length ? `${s.tables.length} sheet${s.tables.length > 1 ? 's' : ''}: ` + s.tables.map(t => `${t.name} (${t.columns.length} columns)`).join(', ')
-    : 'Auto-detect: the model picks the tables and columns.');
-}
-function setColumns(text) { colsEl.value = text; localStorage.setItem('pdfx.columns', text); syncPreset(); showSchema(); }
-colsEl.oninput = () => { localStorage.setItem('pdfx.columns', colsEl.value); syncPreset(); showSchema(); };
-$('preset').onchange = e => {
-  const k = e.target.value;
-  if (k === 'custom') return;
-  const isPreset = Object.values(PRESETS).includes(colsEl.value.trim()) || !colsEl.value.trim();
-  if (!isPreset && !confirm('Replace your custom columns with this preset?')) return syncPreset();
-  setColumns(PRESETS[k]);
-};
-$('useCols').onclick = () => {
-  const keep = colsEl.value.split('\n').filter(l => l.trim().startsWith('#') && !PRESETS.auto.includes(l.trim()));
-  const lines = tableNames().map(t => `${t.replace(/:/g, ' ')}: ${columnsFor(t).map(c => c.replace(/,/g, ' ')).join(', ')}`);
-  setColumns([...keep, ...lines].join('\n'));
-  colsEl.scrollIntoView({block: 'center', behavior: 'smooth'});
-};
-
-// ----- extraction -----
-async function processFile(f, ctx) {
-  f.status = 'processing'; f.usage = {in: 0, out: 0}; f.note = ''; renderFiles();
-  const P = PROVIDERS[ctx.provider];
-  const onWait = msg => { f.note = msg; renderFiles(); };
-  const ask = async parts => {
-    for (let attempt = 0; ; attempt++) {
-      const r = await P.call(ctx, ctx.prompt, parts, onWait);
-      f.usage.in += r.in || 0; f.usage.out += r.out || 0; renderFiles();
-      try { return parseModelJSON(r.text); }
-      catch (e) {
-        if (r.truncated) throw Object.assign(new Error('The reply was cut off because it was too long.'), {truncated: true});
-        if (attempt) throw new Error(`The model did not return valid JSON (${e.message}). Reply began: ${JSON.stringify(r.text.slice(0, 120))}`);
-      }
-    }
-  };
-  try {
-    let tables, why = '';
-    const big = f.size > BIG_FILE || f.pages > MAX_PDF_PAGES;
-    if (!big && !ctx.info.images) {
-      try {
-        tables = await ask([{mime: PDF, name: f.name, data: await toBase64(f.file)}]);
-      } catch (e) {
-        const rejected = [400, 413, 415, 422].includes(e.status) && !/api.?key|auth|permission|credential/i.test(e.message);
-        if (!window.pdfjsLib || !(rejected || (e.truncated && f.pages > PAGE_BATCH))) throw e;
-        why = e.truncated ? 'reply too long for one request' : `PDF not accepted: ${e.message}`;
-      }
-    } else why = big ? 'large file' : 'model reads images only';
-    if (!tables) {
-      if (!window.pdfjsLib) throw new Error('Cannot render pages: pdf.js did not load (check your connection).');
-      tables = [];
-      const doc = await openPdf(f.file);
-      try {
-        for (let p = 1; p <= doc.numPages; p += PAGE_BATCH) {
-          const to = Math.min(doc.numPages, p + PAGE_BATCH - 1);
-          f.note = `Sending pages ${p}–${to} of ${doc.numPages} as images (${why})…`; renderFiles();
-          tables.push(...await ask(await renderPages(doc, p, to, f.name)));
-        }
-      } finally { doc.destroy(); }
-      f.note = `Sent as page images (${why}).`;
-    }
-    f.result = toResult(tables, ctx.schema);
-    f.status = 'done';
-    if (!Object.values(f.result).some(rows => rows.length)) f.note = (f.note ? f.note + ' ' : '') + 'No rows found.';
-  } catch (e) {
-    f.status = 'failed'; f.error = e.message || String(e);
-  }
-  renderFiles(); renderResults();
-}
-
-async function run(all) {
-  const ctx = makeCtx(); if (!ctx) return;
-  const schema = parseSchema(colsEl.value);
-  if (schema.bad.length) { showSchema(); return colsEl.focus(); }
-  const queue = files.filter(f => all || f.status !== 'done');
-  if (!queue.length) return setText('runStatus', 'All files are already extracted. Use "Re-extract all" to run them again.');
-  ctx.schema = lastSchema = schema;
-  ctx.prompt = buildPrompt(schema);
-  for (const f of queue) Object.assign(f, {status: 'queued', error: '', note: '', usage: null, result: null});
-  running = true; setText('runStatus', `Extracting ${queue.length} file${queue.length > 1 ? 's' : ''} with ${ctx.model}…`);
-  renderFiles(); renderResults();
-  // Two workers: max 2 requests in flight, to stay under rate limits.
-  await Promise.all([0, 1].map(async () => { while (queue.length) await processFile(queue.shift(), ctx); }));
-  running = false; unsaved = true;
-  renderFiles(); renderResults();
-  const failed = files.filter(f => f.status === 'failed').length;
-  setText('runStatus', failed ? `${failed} file${failed > 1 ? 's' : ''} failed. See the error under each file.` : 'Done. Check the results below, then download.', failed ? 'err' : 'ok');
-}
-$('extract').onclick = () => run(false);
-$('reextract').onclick = () => run(true);
-
-// ----- results -----
-function tableNames() {
-  const names = (lastSchema?.tables || []).map(t => t.name);
-  for (const f of files) for (const t of Object.keys(f.result || {})) if (!names.includes(t)) names.push(t);
-  return names;
-}
-function columnsFor(t) {
-  const cols = [...(lastSchema?.tables.find(x => x.name === t)?.columns || [])];
-  for (const f of files) for (const r of f.result?.[t] || []) for (const k of Object.keys(r)) if (!cols.includes(k)) cols.push(k);
-  return cols;
-}
-
-function renderResults() {
-  const done = files.filter(f => f.result);
-  $('resultsCard').hidden = !done.length;
-  if (!done.length) return;
-  const names = tableNames();
-  if (!names.includes(activeTab)) activeTab = names[0];
-  $('useCols').hidden = !!lastSchema?.tables.length || running;
-  $('tabs').replaceChildren(...names.map(t => el('button', {
-    type: 'button', role: 'tab', ariaSelected: String(t === activeTab), className: t === activeTab ? 'tab on' : 'tab',
-    textContent: `${t} (${done.reduce((n, f) => n + (f.result[t]?.length || 0), 0)})`,
-    onclick: () => { activeTab = t; renderResults(); }})));
-  const t = activeTab, cols = columnsFor(t);
-  const rows = done.flatMap(f => (f.result[t] || []).map(row => el('tr', {},
-    ...cols.map(c => el('td', {contentEditable: 'true', textContent: row[c] ?? '',
-      oninput: e => { row[c] = e.target.textContent; unsaved = true; },
-      onkeydown: e => { if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); } }})),
-    el('td', {className: 'src', textContent: f.name}),
-    el('td', {}, el('button', {className: 'x', type: 'button', title: 'Delete row', ariaLabel: 'Delete row', textContent: '×',
-      onclick: () => { f.result[t].splice(f.result[t].indexOf(row), 1); unsaved = true; renderResults(); }})))));
-  $('grid').replaceChildren(
-    el('thead', {}, el('tr', {}, ...cols.map(c => el('th', {textContent: c})), el('th', {textContent: 'Source file'}), el('th'))),
-    el('tbody', {}, ...rows));
-  $('empty').hidden = rows.length > 0;
-}
-
-$('download').onclick = () => {
-  if (!window.XLSX) return alert('The Excel library did not load. Check your internet connection and reload the page.');
-  const convert = $('convertNums').checked, wb = XLSX.utils.book_new(), used = new Set();
-  const add = (name, cols, rows) => XLSX.utils.book_append_sheet(wb,
-    XLSX.utils.aoa_to_sheet([cols, ...rows.map(r => cols.map(c => cellValue(c, r[c] ?? '', convert)))]), sheetName(name, used));
-  const done = files.filter(f => f.result);
-  if ($('perFile').checked) {
-    for (const f of done) for (const t of tableNames()) if (f.result[t]?.length) add(`${f.name.replace(/\.pdf$/i, '')} - ${t}`, columnsFor(t), f.result[t]);
-  } else {
-    for (const t of tableNames()) add(t, [...columnsFor(t), 'Source file'], done.flatMap(f => (f.result[t] || []).map(r => ({...r, 'Source file': f.name}))));
-  }
-  if (!wb.SheetNames.length) return alert('There are no rows to export.');
-  XLSX.writeFile(wb, `extracted-${new Date().toISOString().slice(0, 10)}.xlsx`);
-  unsaved = false;
-};
-addEventListener('beforeunload', e => { if (unsaved && files.some(f => f.result)) { e.preventDefault(); e.returnValue = ''; } });
-
-// ----- start -----
-syncPreset(); showSchema(); loadModels(); renderFiles();
-</script>
+<script src="app.js"></script>
 </body>
 </html>
